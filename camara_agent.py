@@ -72,12 +72,13 @@ Please analyze the user request against the following API specification and gene
 ```
 
 Based on the API specification above, please:
-1. Determine which endpoint to use (POST /sessions for create, GET /sessions/{{sessionId}} for retrieve, DELETE /sessions/{{sessionId}} for delete)
-2. Extract relevant parameters from the user request
-3. Generate a complete HTTP request with proper headers and body structure
-4. Format the response as a complete cURL command or HTTP request
+1. Extract relevant parameters from the user request
+2. Determine the user geolocation if applicable
+3. Identify the correct API endpoint and HTTP method
+4. Contruct a sample JSON body with the API request using user parameters
+5. Send the API request to the Camara Network Slice Booking API using the following endpoint: http://192.168.0.34:9000/sessions
+6. Return the API response in a readable format
 
-The base URL should be: https://api.example.com/network-slice-booking/v0.1
 """
     
 class CamaraNetworkSliceAgent:
