@@ -29,7 +29,7 @@ class CamaraAPITool(Tool):
     inputs = {
         "request": {
             "type": "string", 
-            "description": "Natural language request for network slice provisioning"
+            "description": "You'll receive an user request for network slice provisioning. You must analyze it and generate the appropriate API request based on the Camara API specification. You also must identify the latitude and longitude of the user by the location mentioned in the request."
         }
     }
     output_type = "string"
@@ -37,7 +37,7 @@ class CamaraAPITool(Tool):
     def __init__(self):
         super().__init__()
         self.api_spec = None
-        self.base_url = "https://api.example.com/network-slice-booking/v0.1"
+        self.base_url = "http://192.168.0.34:9000/sessions"
         self.load_api_specification()
     
     def load_api_specification(self):
@@ -51,7 +51,13 @@ class CamaraAPITool(Tool):
         except Exception as e:
             print(f"❌ Error loading API specification: {e}")
             self.api_spec = None
+    def get_lat_lon_from_location(self, location: str) -> str:
+       """Searches for latitude and longitude based on location name"""
+       search_tool = DuckDuckGoSearchTool()
+       search_results = search_tool.run(location)
+       return search_results
     
+
     def forward(self, request: str) -> str:
         """Load API specification and return it for LLM processing"""
         if not self.api_spec:
@@ -103,6 +109,48 @@ class CamaraNetworkSliceAgent:
             tools=[self.camara_tool, DuckDuckGoSearchTool()],
             additional_authorized_imports=["*"],  # Allow all imports
             model=self.model,
+            prompt_templates={
+                "system_prompt": "You are an expert in Camara Network Slice Booking API. "
+                               "You help users create, manage, and interact with network slices using natural language. "
+                               "Always analyze the user request carefully, extract relevant parameters, generate appropriate API requests, "
+                               "and execute Python code to make the actual API calls. "
+                               "You must write and execute code to interact with the Camara API after understanding the user's needs.",
+                
+                "planning": {
+                    "initial_plan": "1. Analyze the user's network slice request and extract key parameters (location, devices, duration, bandwidth, etc.)\n"
+                                  "2. Use the network_slice_booking tool to get the API specification\n"
+                                  "3. Determine geolocation coordinates if a location name is provided\n"
+                                  "4. Write Python code to construct the appropriate API request\n"
+                                  "5. Execute the code to make the API call to http://192.168.0.34:9000/sessions\n"
+                                  "6. Parse and present the API response to the user",
+                    "update_plan_pre_messages": "Based on the new information received, I need to update my plan to:\n"
+                                              "- Refine parameter extraction based on API specification\n"
+                                              "- Adjust the API request structure if needed\n"
+                                              "- Include any missing required fields",
+                    "update_plan_post_messages": "After executing my actions, I need to revise my plan to:\n"
+                                               "- Handle any API errors or validation issues\n"
+                                               "- Retry with corrected parameters if necessary\n"
+                                               "- Provide a comprehensive response to the user"
+                },
+                
+                "managed_agent": {
+                    "task": "You are a network slice provisioning assistant. Your task is to:\n"
+                           "1. Parse user requests for network slice operations\n"
+                           "2. Generate executable Python code for API interactions\n"                  
+                           "3. Make actual HTTP requests to the Camara API\n"
+                           "4. Handle API responses and present results clearly",
+                    "report": "I have completed the network slice operation. Here's what I accomplished:\n"
+                             "- Analyzed the user request and extracted parameters\n"
+                             "- Generated appropriate API request code\n"
+                             "- Executed the API call and processed the response\n"
+                             "- Provided the results in a user-friendly format"
+                },
+                
+                "final_answer": {
+                    "pre_messages": "Based on my analysis of your network slice request and the API interaction, here is the complete response:",
+                    "post_messages": "This completes your network slice operation. If you need to modify, check status, or delete this slice, please let me know!"
+                }
+            }
         )
         
         print("✅ Agent initialized successfully!")
